@@ -1,0 +1,59 @@
+using System;
+using System.IO;
+using UnityEngine;
+using System.Security.Cryptography;
+static class Transport81 {
+ internal sealed class Ticket {
+  public readonly string path,hash;
+  public readonly Vector3 dims;
+  readonly int count;
+  byte[] bytes;
+  double ms;
+  string error;
+  public Ticket(string digest,Vector3 size,int n){
+   hash=digest;dims=size;count=n;
+   path=Path.Combine(Application.streamingAssetsPath,"Confluence84",hash+".rgb9");
+  }
+  public void Read(){
+   var sw=System.Diagnostics.Stopwatch.StartNew();
+   try{
+    using(var fs=File.OpenRead(path)){
+     if(fs.Length!=count)throw new InvalidDataException("size");
+     var v=new byte[count];int offset=0;
+     while(offset<count){int n=fs.Read(v,offset,count-offset);if(n<=0)throw new EndOfStreamException();offset+=n;}
+     using(var sha=SHA256.Create()){
+      if(BitConverter.ToString(sha.ComputeHash(v)).Replace("-","").ToLowerInvariant()!=hash)throw new InvalidDataException("hash");
+     }
+     bytes=v;
+    }
+   }catch(Exception ex){error=ex.Message;}
+   ms=sw.Elapsed.TotalMilliseconds;
+  }
+  public Texture3D Upload(Transform t){
+   if(bytes==null){Debug.LogWarning("C85 fallback "+error);return null;}
+   var sw=System.Diagnostics.Stopwatch.StartNew();
+   Texture3D vol=null;
+   try{
+    bool native=SystemInfo.SupportsTextureFormat(TextureFormat.RGB9e5Float);
+    vol=new Texture3D((int)dims.x,(int)dims.y,(int)dims.z*12,native?TextureFormat.RGB9e5Float:TextureFormat.RGBAHalf,false){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+    if(native)vol.SetPixelData<byte>(bytes,0);
+    else{
+     var c=new Color[count/4];
+     for(int j=0;j<c.Length;j++){
+      uint u=BitConverter.ToUInt32(bytes,4*j);float s=Mathf.Pow(2f,(int)(u>>27)-24);
+      c[j]=new Color((u&511)*s,((u>>9)&511)*s,((u>>18)&511)*s,0);
+     }
+     vol.SetPixels(c);
+    }
+    vol.Apply(false,true);
+    Debug.Log("C85 MITSUBA "+t.name+" bytes="+count+" native="+native+" readMs="+ms+" uploadMs="+sw.Elapsed.TotalMilliseconds);
+    return vol;
+   }catch(Exception ex){if(vol)UnityEngine.Object.Destroy(vol);Debug.LogWarning("C85 fallback "+ex.Message);return null;}
+   finally{bytes=null;}
+  }
+ }
+ public static Ticket Lookup(Transform t){
+  //LOOKUP
+  return null;
+ }
+}
