@@ -1,6 +1,6 @@
-# Confluence Series Render · C8.10C
+# Confluence Series Render · C8.11G
 
-Unity renderer source snapshot from private revision `0bff05cd4e74a5d97e6bba22e8ff8a528dd696b2`. The public history starts here. This is an experimental integration reference. It requires the host Unity project, its MeridianLive partial class, additional project shader includes and scene inputs. This repository does not contain the game, assets, baked fields or captures.
+Lighting source snapshot from private revision `0bff05cd4e74a5d97e6bba22e8ff8a528dd696b2`. The public history starts here. This is an experimental integration reference. It requires the host Unity project, its MeridianLive partial class, additional project shader includes and scene inputs. This repository does not contain the game, assets, baked fields or captures.
 
 ## Lighting split
 
@@ -23,3 +23,20 @@ This source snapshot includes the intermediate C8.9 indirect field. For the fixe
 Call Bounce89.Load() after mounting the complex, then set Shader.SetGlobalFloat("_Mix810", 1f) to enable the effect. Zero selects C8.9 shading with both texture sets resident. Sun88 drives and releases the fields. Adapt the hard-coded room bounds, texture dimensions and digest for new data. The example assumes the test geometry, tagged openings and a fixed solar day. The two extra textures require 5,008,020 bytes for three regions, excluding allocation overhead.
 
 Occlusion is interpolated between twenty solar samples. Finite region edges can show at noon and intermediate angles can produce double shadows. Direct light is additive and highlight compression is artistic. No citywide rollout or mobile validation is implied.
+
+## C8.11G experimental residency and upload helpers
+
+The two runtime files come from private revision `badf4b2634d6f9f3956c2dd22dd85ef940cbca6e`. The lighting code remains at C8.10C. This candidate was tested in an isolated Unity Vulkan player. The desktop release is unchanged.
+
+### Host integration
+
+- In the mesh loader, call `Stream811.Pack` after calculating tangents and bounds, before UploadMeshData. Require Stream811.fit, a nonempty single triangle submesh with valid indices, matching normal, tangent and UV counts, and secondary UVs either absent or finite within half precision range. Use the original path for CPU-readable collision geometry and unsupported formats. Pack replaces the vertex layout.
+- Pass fresh, validated 32-bit index bytes to `Stream811.Indices` before setting submeshes. It can compact the input in place. For terrain choose UInt16 only when enabled and below 65536 vertices. Retain UInt32 otherwise.
+- For eligible readable color textures call `Stream811.ColorUpload` once after decoding. It discards the CPU copy. Keep normal, mask and plant coverage data on their own upload paths. Preserve source mips or generate them before this step.
+- In the host City partial class keep venue shells resident. When Stream811.enabled, register optional parts via Plan811 using world position and rotation, then call StreamChildren811 with the active camera position each update. Use the normal eager load path when disabled. For fitted building proxies the trial limited warm loading to 190 m and used a 235 m retention band.
+- VenueStream811 depends on the host stock08 asset registry, asynchronous demand queue, mtFlight state and project collision layers. The registry supplied `public bool Large811(Entry e) => SizeDP(e) > 64 * 1024 * 1024;`. Adapt the VG and TE exclusions and layer 25 to your collision policy. The private registry, map and loader call sites are excluded.
+- Set C811_OFF=1 before startup to disable guarded paths. For a clean baseline use the previous player.
+
+### Scope of measurements
+
+Six matched 1280 × 720 forced camera views averaged 73.64 ms at baseline and 36.56 ms with G. Run peak private memory changed from 7797 to 6431 MiB under differing run orders. Seven control image pairs had mean absolute RGB errors of 0.23 to 0.63 on a 255 scale. A separate 100-placement sample averaged 42.51 ms. Its flight test loaded all 35 tracked children before arrival and released them on return. The 95th percentile loop interval increased from 89.31 ms in F to 90.36 ms in G. Capture readback affects these results. Gameplay frame pacing, collisions and full-map stability still require validation.
